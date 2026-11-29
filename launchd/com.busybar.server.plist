@@ -5,13 +5,16 @@
   that Pantheon embeds as its "BUSY Bar" tab. Loopback only: the device is
   on USB from this Mac, so there is nothing to reach from elsewhere.
   launchd adds restart on crash and start at login.
+  PATH puts ~/.local/bin first so any `env bash` child resolves the native
+  arm64 bash 5.3, not x86 Homebrew bash (2026-11-28; guarded by loki
+  tests/ops/launchd-native-bash.test.ts).
 -->
 <plist version="1.0">
 <dict>
 	<key>EnvironmentVariables</key>
 	<dict>
 		<key>PATH</key>
-		<string>/Users/gmiller/.bun/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+		<string>/Users/gmiller/.local/bin:/Users/gmiller/.bun/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
 	</dict>
 	<key>KeepAlive</key>
 	<true/>
