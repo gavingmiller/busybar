@@ -107,7 +107,9 @@ export async function listApps(
   baseUrl: string,
   fetchImpl: typeof fetch = fetch
 ): Promise<DeviceApp[]> {
-  const res = await fetchImpl(`${baseUrl}/api/apps/list`);
+  // A disconnected USB interface can leave TCP waiting for minutes. Bound
+  // discovery independently of the much slower animation uploads.
+  const res = await fetchImpl(`${baseUrl}/api/apps/list`, { signal: AbortSignal.timeout(3000) });
   if (!res.ok) {
     throw new Error(`BUSY Bar rejected app list request: ${res.status} ${await res.text()}`);
   }

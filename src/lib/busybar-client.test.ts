@@ -152,6 +152,15 @@ describe("uploadAsset", () => {
 describe("JS apps API", () => {
   const { listApps, launchApp, quitApp } = require("./busybar-client.ts");
 
+  it("aborts an unresponsive app list before the next refresh", async () => {
+    const stalled = async (_url: string, init?: RequestInit) => {
+      if (!init?.signal) throw new Error("No deadline");
+      const signal = init.signal;
+      return new Promise((_resolve, reject) => signal.addEventListener("abort", () => reject(signal.reason)));
+    };
+    await expect(listApps("http://example.test", stalled)).rejects.toThrow(/timed out|timeout/i);
+  }, 4500);
+
   it("listApps GETs /api/apps/list and returns the apps array", async () => {
     const fetchMock = mock(async () =>
       new Response(JSON.stringify({ apps: [{ id: "community.dino_run", name: "Dino Run" }] }), { status: 200 })

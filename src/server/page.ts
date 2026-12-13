@@ -97,6 +97,13 @@ export const CONTROL_PAGE_HTML = `<!doctype html>
   .status { margin: 0 0 16px; font-size: 14px; min-height: 1.5em; }
   .status.busy { animation: busy-pulse 1.3s ease-in-out infinite; color: var(--muted); }
   .status.error { color: var(--error); }
+  #offline { text-align: center; padding: 40px 24px; }
+  #offline h2 { margin: 18px 0 8px; font-size: 21px; }
+  #offline p { max-width: 340px; margin: 0 auto 22px; }
+  #offline svg { color: var(--muted); }
+  #retry { font: inherit; font-weight: 600; color: white; background: #2563eb; border: 0; border-radius: 9px; padding: 10px 20px; cursor: pointer; }
+  #retry:disabled { cursor: progress; }
+  #offline .status { margin: 12px 0 0; color: var(--muted); }
   .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--off); margin-right: 8px; vertical-align: middle; }
   .dot.on { background: var(--on); }
   .theme { display: flex; justify-content: flex-end; }
@@ -109,11 +116,21 @@ export const CONTROL_PAGE_HTML = `<!doctype html>
 <body>
 <main>
   <h1>BUSY Bar</h1>
-  <p class="note">One app shows at a time. This is the last command sent from here; once a minute the server checks the bar's boot time and puts the app back if the bar has rebooted.</p>
+  <section class="card" id="offline" hidden aria-labelledby="offline-title">
+    <svg width="88" height="36" viewBox="0 0 88 36" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+      <rect x="2" y="3" width="84" height="30" rx="8"/>
+      <path stroke-linecap="round" stroke-dasharray="1 6" d="M16 18h56"/>
+    </svg>
+    <h2 id="offline-title">BUSY Bar disconnected</h2>
+    <p class="note">Check the USB cable and make sure the bar is powered on. Controls will return automatically when it reconnects.</p>
+    <button id="retry" type="button">Retry now</button>
+    <div id="retry-status" class="status" role="status"></div>
+  </section>
+  <p class="note" id="help" hidden>One app shows at a time. This is the last command sent from here; once a minute the server checks the bar's boot time and puts the app back if the bar has rebooted.</p>
   <div class="status" id="status" aria-live="polite"></div>
 
-  <section class="card" id="shuffle"></section>
-  <section class="card" id="apps"></section>
+  <section class="card" id="shuffle" hidden></section>
+  <section class="card" id="apps" hidden></section>
 
   <div class="theme" id="theme">
     <div class="seg" role="group" aria-label="Theme">
@@ -160,6 +177,11 @@ export const CONTROL_PAGE_HTML = `<!doctype html>
   var appsEl = document.getElementById('apps');
   var shuffleEl = document.getElementById('shuffle');
   var statusEl = document.getElementById('status');
+  var offline = document.getElementById('offline');
+  var help = document.getElementById('help');
+  var retry = document.getElementById('retry');
+  var retryStatus = document.getElementById('retry-status');
+  retry.onclick = function () { load(false); };
 
   ${relativeUntil.toString()}
   function fmt(iso) {
@@ -223,6 +245,8 @@ export const CONTROL_PAGE_HTML = `<!doctype html>
   }
   function render(data) {
     inflight = false;
+    offline.hidden = true;
+    help.hidden = statusEl.hidden = shuffleEl.hidden = appsEl.hidden = false;
     renderShuffle(data);
     appsEl.textContent = '';
     var active = null;
@@ -289,8 +313,12 @@ export const CONTROL_PAGE_HTML = `<!doctype html>
   // to be on. Dots go grey, no toggle stays pressed, and the banner says why.
   // Gavin 2026-11-13: the bar rebooted for 1.4.1 and Pantheon kept showing
   // Fog Canyon on for hours.
-  function markUnreachable(text) {
-    setError(text);
+  function markUnreachable() {
+    inflight = false;
+    help.hidden = statusEl.hidden = shuffleEl.hidden = appsEl.hidden = true;
+    offline.hidden = false;
+    retryStatus.className = 'status';
+    retryStatus.textContent = 'Checking every ${PAGE_POLL_MS / 1000} seconds';
     var dots = document.querySelectorAll('#apps .dot, #shuffle .dot');
     for (var i = 0; i < dots.length; i++) dots[i].classList.remove('on');
     var buttons = document.querySelectorAll('#apps button, #shuffle button');
@@ -335,17 +363,23 @@ export const CONTROL_PAGE_HTML = `<!doctype html>
   // whenever the tab comes back into view. A quiet poll never disturbs a
   // command in flight, but a failed one is never swallowed: the page marks
   // the bar unreachable rather than keep showing the last known state.
+  var reading = false;
   function load(quiet) {
-    if (quiet && inflight) return;
-    if (!quiet) setBusy('Reading the bar\\u2019s app list\\u2026');
-    fetch('/api/apps')
+    if (reading || inflight) return;
+    reading = retry.disabled = true;
+    if (!offline.hidden) {
+      retryStatus.className = 'status busy';
+      retryStatus.textContent = 'Checking connection…';
+    } else if (!quiet) setBusy('Connecting to BUSY Bar…');
+    fetch('/api/apps', { signal: AbortSignal.timeout(5000) })
       .then(function (r) { return r.json().then(function (b) { return { ok: r.ok, body: b }; }); })
       .then(function (r) {
         if (!r.ok) throw new Error(r.body && r.body.error ? r.body.error : 'Request failed');
         if (quiet && inflight) return;
         render(r.body);
       })
-      .catch(function (err) { if (quiet && inflight) return; markUnreachable('Bar unreachable: ' + err.message); });
+      .catch(function () { if (quiet && inflight) return; markUnreachable(); })
+      .finally(function () { reading = retry.disabled = false; });
   }
   load(false);
   setInterval(function () { if (!document.hidden) load(true); }, ${PAGE_POLL_MS});

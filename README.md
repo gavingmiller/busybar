@@ -121,9 +121,9 @@ Custom apps for the [BUSY Bar](https://busy.app) HTTP display API.
     (`GET /api/status/system`); a boot later than `changedAt` means a
     firmware auto-update or power cycle wiped the display, so the server
     puts the active app back and re-stamps `changedAt`. While the bar is
-    unreachable the page shows "Bar unreachable" with every state cleared
-    rather than the stale list (2026-11-13: the 1.4.1 update rebooted the
-    bar overnight and Pantheon kept saying Fog Canyon was on).
+    unreachable the page hides stale controls, shows “BUSY Bar disconnected”
+    and offers **Retry now**. Device discovery times out after three seconds.
+    The page checks every ten seconds while visible and restores controls on reconnect.
   - **Stock apps** (`app.busy.*`: Clock, Weather, JS App Example) are never
     listed, never dealt, and refuse to switch on (404). Firmware updates
     re-install them, so the same heartbeat uninstalls any it finds

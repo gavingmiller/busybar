@@ -34,10 +34,13 @@ describe("control page", () => {
     expect(CONTROL_PAGE_HTML).not.toContain("if (!quiet) setError(");
     // ...it marks the bar unreachable: banner, every dot off, no toggle pressed.
     expect(CONTROL_PAGE_HTML).toContain("function markUnreachable(");
-    expect(CONTROL_PAGE_HTML).toContain("'Bar unreachable: ' + err.message");
+    expect(CONTROL_PAGE_HTML).toContain("BUSY Bar disconnected");
+    expect(CONTROL_PAGE_HTML).toContain("Retry now");
+    expect(CONTROL_PAGE_HTML).toContain("offline.hidden = false");
+    expect(CONTROL_PAGE_HTML).toContain("offline.hidden = true");
     expect(CONTROL_PAGE_HTML).toMatch(/function markUnreachable\([\s\S]*?classList\.remove\('on'\)[\s\S]*?aria-pressed', 'false'[\s\S]*?\n  \}/);
     // A command in flight still wins over a quiet poll's failure.
-    expect(CONTROL_PAGE_HTML).toMatch(/\.catch\(function \(err\) \{ if \(quiet && inflight\) return; markUnreachable\(/);
+    expect(CONTROL_PAGE_HTML).toMatch(/if \(quiet && inflight\) return;\s*markUnreachable\(/);
   });
 
   it("shows the next shuffle change as a countdown, with the formatter shipped into the page", () => {
